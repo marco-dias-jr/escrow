@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String     @id @default(uuid())
+  email              String     @unique
+  name               String
+  passwordHash       String
+  role               String
+  taxId              String     @unique
+  walletBalanceCents Int        @default(0)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  clientContracts    Contract[] @relation("ClientContracts")
+  providerContracts  Contract[] @relation("ProviderContracts")
+}
+
+model Contract {
+  id              String        @id @default(uuid())
+  title           String
+  clientId        String
+  providerId      String
+  currency        String
+  feePlan         String
+  status          String
+  autoApproveDays Int?
+  latePenaltyBps  Int?
+  taxRetentionBps Int?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  client          User          @relation("ClientContracts", fields: [clientId], references: [id])
+  provider        User          @relation("ProviderContracts", fields: [providerId], references: [id])
+  milestones      Milestone[]
+  disputes        Dispute[]
+  ledgerEntries   LedgerEntry[]
+  auditLogs       AuditLog[]
+}
+
+model Milestone {
+  id               String        @id @default(uuid())
+  contractId       String
+  title            String
+  sequence         Int
+  amountInCents    Int
+  currency         String
+  dueDate          DateTime
+  status           String
+  deliverableUrl   String?
+  deliverableNotes String?
+  fundedAt         DateTime?
+  submittedAt      DateTime?
+  settledAt        DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  contract         Contract      @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  disputes         Dispute[]
+  ledgerEntries    LedgerEntry[]
+
+  @@index([contractId])
+}
+
+model Dispute {
+  id                 String    @id @default(uuid())
+  contractId         String
+  milestoneId        String
+  openedByActorId    String
+  reason             String
+  evidenceUrls       String[]
+  status             String
+  resolutionType     String?
+  providerPercentBps Int?
+  resolutionNotes    String?
+  resolvedAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  contract           Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  milestone          Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+
+  @@index([contractId])
+}
+
+model LedgerEntry {
+  id            String     @id @default(uuid())
+  contractId    String
+  milestoneId   String?
+  type          String
+  amountInCents Int
+  currency      String
+  referenceId   String
+  createdAt     DateTime   @default(now())
+  contract      Contract   @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  milestone     Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+
+  @@index([contractId])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  contractId  String
+  actorId     String
+  commandName String
+  payload     Json
+  createdAt   DateTime @default(now())
+  contract    Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@index([contractId])
+}
